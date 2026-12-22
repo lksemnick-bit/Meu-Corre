@@ -39,7 +39,7 @@ async function loadRecords(){
 function render(){
  const sum=records.reduce((a,r)=>({income:a.income+Number(r.income),expenses:a.expenses+Number(r.fuel)+Number(r.other)+Number(r.reserve),km:a.km+Number(r.km)}),{income:0,expenses:0,km:0});
  $("profit").textContent=brl(sum.income-sum.expenses);$("incomeTotal").textContent=brl(sum.income);$("expenseTotal").textContent=brl(sum.expenses);$("kmTotal").textContent=sum.km.toLocaleString("pt-BR")+" km";$("dayTotal").textContent=records.length;
- $("history").innerHTML=records.length?records.map(r=>`<div class="history-item"><div><b>${new Date(r.work_date+"T12:00:00").toLocaleDateString("pt-BR")}</b><small>${Number(r.km)} km · ${Number(r.hours)} h${r.notes?" · "+escapeHtml(r.notes):""}</small></div><div style="text-align:right"><b>${brl(Number(r.income)-Number(r.fuel)-Number(r.other)-Number(r.reserve))}</b><button type="button" class="secondary small" data-delete="${r.id}" style="margin-top:6px">Apagar</button></div></div>`).join(""):'<p class="muted">Nenhum fechamento salvo ainda.</p>';
+ $("history").innerHTML=records.length?records.map(r=>`<div class="history-item" style="flex-wrap:wrap"><div><b>${new Date(r.work_date+"T12:00:00").toLocaleDateString("pt-BR")}</b><small>${Number(r.km)} km · ${Number(r.hours)} h${r.notes?" · "+escapeHtml(r.notes):""}</small></div><div style="text-align:right"><b>${brl(Number(r.income)-Number(r.fuel)-Number(r.other)-Number(r.reserve))}</b><button type="button" class="secondary small" data-delete="${r.id}" style="margin-top:6px">Apagar</button></div><button type="button" class="secondary small" data-report="${r.id}">Relatório</button><div hidden style="width:100%"><pre style="white-space:pre-wrap;font:inherit;background:#edf5ff;border-radius:12px;padding:14px">${escapeHtml(report(r))}</pre><button type="button" class="small" data-share="${r.id}">Compartilhar</button></div></div>`).join(""):'<p class="muted">Nenhum fechamento salvo ainda.</p>';
 }
 $("history").addEventListener("click",async e=>{
  const button=e.target.closest("[data-delete]");if(!button)return;
@@ -49,6 +49,32 @@ $("history").addEventListener("click",async e=>{
  const {error}=await supabase.from("daily_entries").delete().eq("id",r.id);
  if(error){button.disabled=false;return alert("Erro ao apagar: "+error.message)}
  await loadRecords();
+});
+function report(r){
+ const income=Number(r.income),km=Number(r.km),hours=Number(r.hours);
+ const result=income-Number(r.fuel)-Number(r.other)-Number(r.reserve);
+ return ["FECHAMENTO UBER",
+  "Data: "+new Date(r.work_date+"T12:00:00").toLocaleDateString("pt-BR"),
+  "Ganhos: "+brl(income),
+  "Km: "+km.toLocaleString("pt-BR"),
+  "Horas: "+hours.toLocaleString("pt-BR"),
+  "Combustível: "+brl(r.fuel),
+  "Outros gastos: "+brl(r.other),
+  "Reserva: "+brl(r.reserve),
+  "Resultado: "+brl(result),
+  "Faturamento/km: "+(km>0?brl(income/km):"-"),
+  "Faturamento/hora: "+(hours>0?brl(income/hours):"-")
+ ].join("\n");
+}
+$("history").addEventListener("click",async e=>{
+ const open=e.target.closest("[data-report]");
+ if(open){const box=open.nextElementSibling;box.hidden=!box.hidden;return}
+ const share=e.target.closest("[data-share]");if(!share)return;
+ const r=records.find(x=>String(x.id)===share.dataset.share);if(!r)return;
+ try{
+  if(navigator.share)await navigator.share({text:report(r)});
+  else{await navigator.clipboard.writeText(report(r));share.textContent="Copiado!"}
+ }catch(err){if(err.name!=="AbortError")alert("Não foi possível compartilhar.")}
 });
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 let saving=false;
