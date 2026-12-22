@@ -42,14 +42,19 @@ function render(){
  $("history").innerHTML=records.length?records.map(r=>`<div class="history-item"><div><b>${new Date(r.work_date+"T12:00:00").toLocaleDateString("pt-BR")}</b><small>${Number(r.km)} km · ${Number(r.hours)} h${r.notes?" · "+escapeHtml(r.notes):""}</small></div><b>${brl(Number(r.income)-Number(r.fuel)-Number(r.other)-Number(r.reserve))}</b></div>`).join(""):'<p class="muted">Nenhum fechamento salvo ainda.</p>';
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+let saving=false;
 $("entry").onsubmit=async e=>{
- e.preventDefault();if(!supabase)return;
+ e.preventDefault();if(!supabase||saving)return;
  const v=values();if(!v.work_date||v.km<0)return msg("entryMsg","Confira a data e os quilômetros.");
+ const button=$("entry").querySelector('button[type="submit"]');
+ saving=true;button.disabled=true;button.textContent="Salvando...";
+ try{
  const {data:{user}}=await supabase.auth.getUser();v.user_id=user.id;
  const {error}=await supabase.from("daily_entries").insert(v);
  if(error)return msg("entryMsg","Erro ao salvar: "+error.message);
  msg("entryMsg","Fechamento salvo na nuvem!");
  $("entry").reset();$("date").value=today;["fuel","other","reserve"].forEach(id=>$(id).value=0);calc();await loadRecords();
+ }finally{saving=false;button.disabled=false;button.textContent="Salvar fechamento";}
 };
 if(supabase){supabase.auth.getSession().then(({data})=>{if(data.session)showApp(data.session.user)});supabase.auth.onAuthStateChange((_event,session)=>{if(session)showApp(session.user);else showAuth()})}
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
