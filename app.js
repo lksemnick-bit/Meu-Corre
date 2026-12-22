@@ -39,8 +39,17 @@ async function loadRecords(){
 function render(){
  const sum=records.reduce((a,r)=>({income:a.income+Number(r.income),expenses:a.expenses+Number(r.fuel)+Number(r.other)+Number(r.reserve),km:a.km+Number(r.km)}),{income:0,expenses:0,km:0});
  $("profit").textContent=brl(sum.income-sum.expenses);$("incomeTotal").textContent=brl(sum.income);$("expenseTotal").textContent=brl(sum.expenses);$("kmTotal").textContent=sum.km.toLocaleString("pt-BR")+" km";$("dayTotal").textContent=records.length;
- $("history").innerHTML=records.length?records.map(r=>`<div class="history-item"><div><b>${new Date(r.work_date+"T12:00:00").toLocaleDateString("pt-BR")}</b><small>${Number(r.km)} km · ${Number(r.hours)} h${r.notes?" · "+escapeHtml(r.notes):""}</small></div><b>${brl(Number(r.income)-Number(r.fuel)-Number(r.other)-Number(r.reserve))}</b></div>`).join(""):'<p class="muted">Nenhum fechamento salvo ainda.</p>';
+ $("history").innerHTML=records.length?records.map(r=>`<div class="history-item"><div><b>${new Date(r.work_date+"T12:00:00").toLocaleDateString("pt-BR")}</b><small>${Number(r.km)} km · ${Number(r.hours)} h${r.notes?" · "+escapeHtml(r.notes):""}</small></div><div style="text-align:right"><b>${brl(Number(r.income)-Number(r.fuel)-Number(r.other)-Number(r.reserve))}</b><button type="button" class="secondary small" data-delete="${r.id}" style="margin-top:6px">Apagar</button></div></div>`).join(""):'<p class="muted">Nenhum fechamento salvo ainda.</p>';
 }
+$("history").addEventListener("click",async e=>{
+ const button=e.target.closest("[data-delete]");if(!button)return;
+ const r=records.find(x=>String(x.id)===button.dataset.delete);if(!r)return;
+ if(!confirm("Apagar o fechamento de "+new Date(r.work_date+"T12:00:00").toLocaleDateString("pt-BR")+"? Não dá para desfazer."))return;
+ button.disabled=true;
+ const {error}=await supabase.from("daily_entries").delete().eq("id",r.id);
+ if(error){button.disabled=false;return alert("Erro ao apagar: "+error.message)}
+ await loadRecords();
+});
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 let saving=false;
 $("entry").onsubmit=async e=>{
