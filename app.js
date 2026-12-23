@@ -34,7 +34,7 @@ function calc(){const v=values();$("preview").textContent=brl(v.income-v.fuel-v.
 async function loadRecords(){
  const {data,error}=await supabase.from("daily_entries").select("*").order("work_date",{ascending:false});
  if(error){msg("entryMsg","Não foi possível carregar: "+error.message);return}
- records=data||[];render();
+ records=data||[];render();renderPeriod();
 }
 function render(){
  const sum=records.reduce((a,r)=>({income:a.income+Number(r.income),expenses:a.expenses+Number(r.fuel)+Number(r.other)+Number(r.reserve),km:a.km+Number(r.km)}),{income:0,expenses:0,km:0});
@@ -76,6 +76,49 @@ $("history").addEventListener("click",async e=>{
   else{await navigator.clipboard.writeText(report(r));share.textContent="Copiado!"}
  }catch(err){if(err.name!=="AbortError")alert("Não foi possível compartilhar.")}
 });
+const periodPanel=document.createElement("section");
+periodPanel.className="panel";
+periodPanel.innerHTML='<h2>Relatório do período</h2><select id="period" style="width:100%;padding:12px;border-radius:10px;font:inherit"><option value="w0">Esta semana</option><option value="w1">Semana passada</option><option value="m0">Este mês</option><option value="m1">Mês passado</option></select><pre id="periodText" style="white-space:pre-wrap;font:inherit;background:#edf5ff;border-radius:12px;padding:14px"></pre><button type="button" id="periodShare" class="small">Compartilhar</button>';
+$("history").closest(".panel").before(periodPanel);
+function periodRange(key,now=new Date()){
+ const y=now.getFullYear(),m=now.getMonth(),d=now.getDate(),back=Number(key[1]);
+ let start,end;
+ if(key[0]==="w"){const monday=d-(now.getDay()+6)%7-7*back;start=new Date(y,m,monday);end=new Date(y,m,monday+6)}
+ else{start=new Date(y,m-back,1);end=new Date(y,m-back+1,0)}
+ return [start.toLocaleDateString("en-CA"),end.toLocaleDateString("en-CA")];
+}
+function periodReport(){
+ const key=$("period").value,[start,end]=periodRange(key);
+ const list=records.filter(r=>r.work_date>=start&&r.work_date<=end);
+ const br=d=>new Date(d+"T12:00:00").toLocaleDateString("pt-BR");
+ const title=(key[0]==="w"?"RELATÓRIO SEMANAL":"RELATÓRIO MENSAL")+"\n"+br(start)+" a "+br(end);
+ if(!list.length)return title+"\nNenhum fechamento neste período.";
+ const total=f=>list.reduce((a,r)=>a+Number(r[f]),0);
+ const income=total("income"),km=total("km"),hours=total("hours");
+ const result=income-total("fuel")-total("other")-total("reserve");
+ const days=new Set(list.map(r=>r.work_date)).size;
+ return [title,
+  "Dias trabalhados: "+days,
+  "Ganhos: "+brl(income),
+  "Km: "+km.toLocaleString("pt-BR"),
+  "Horas: "+hours.toLocaleString("pt-BR"),
+  "Combustível: "+brl(total("fuel")),
+  "Outros gastos: "+brl(total("other")),
+  "Reserva: "+brl(total("reserve")),
+  "Resultado: "+brl(result),
+  "Média por dia: "+brl(result/days),
+  "Faturamento/km: "+(km>0?brl(income/km):"-"),
+  "Faturamento/hora: "+(hours>0?brl(income/hours):"-")
+ ].join("\n");
+}
+function renderPeriod(){$("periodText").textContent=periodReport();$("periodShare").textContent="Compartilhar"}
+$("period").onchange=renderPeriod;
+$("periodShare").onclick=async()=>{
+ try{
+  if(navigator.share)await navigator.share({text:periodReport()});
+  else{await navigator.clipboard.writeText(periodReport());$("periodShare").textContent="Copiado!"}
+ }catch(err){if(err.name!=="AbortError")alert("Não foi possível compartilhar.")}
+};
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 let saving=false;
 $("entry").onsubmit=async e=>{
