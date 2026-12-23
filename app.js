@@ -39,7 +39,7 @@ async function loadRecords(){
 function render(){
  const sum=records.reduce((a,r)=>({income:a.income+Number(r.income),expenses:a.expenses+Number(r.fuel)+Number(r.other)+Number(r.reserve),km:a.km+Number(r.km)}),{income:0,expenses:0,km:0});
  $("profit").textContent=brl(sum.income-sum.expenses);$("incomeTotal").textContent=brl(sum.income);$("expenseTotal").textContent=brl(sum.expenses);$("kmTotal").textContent=sum.km.toLocaleString("pt-BR")+" km";$("dayTotal").textContent=records.length;
- $("history").innerHTML=records.length?records.map(r=>`<div class="history-item" style="flex-wrap:wrap"><div><b>${new Date(r.work_date+"T12:00:00").toLocaleDateString("pt-BR")}</b><small>${Number(r.km)} km · ${Number(r.hours)} h${r.notes?" · "+escapeHtml(r.notes):""}</small></div><div style="text-align:right"><b>${brl(Number(r.income)-Number(r.fuel)-Number(r.other)-Number(r.reserve))}</b><button type="button" class="secondary small" data-delete="${r.id}" style="margin-top:6px">Apagar</button></div><button type="button" class="secondary small" data-report="${r.id}">Relatório</button><div hidden style="width:100%"><pre style="white-space:pre-wrap;font:inherit;background:#edf5ff;border-radius:12px;padding:14px">${escapeHtml(report(r))}</pre><button type="button" class="small" data-share="${r.id}">Compartilhar</button></div></div>`).join(""):'<p class="muted">Nenhum fechamento salvo ainda.</p>';
+ $("history").innerHTML=records.length?records.map(r=>`<div class="history-item" style="flex-wrap:wrap"><div><b>${new Date(r.work_date+"T12:00:00").toLocaleDateString("pt-BR")}</b><small>${Number(r.km)} km · ${Number(r.hours)} h${r.notes?" · "+escapeHtml(r.notes):""}</small></div><div style="text-align:right"><b>${brl(Number(r.income)-Number(r.fuel)-Number(r.other)-Number(r.reserve))}</b><button type="button" class="secondary small" data-delete="${r.id}" style="margin-top:6px">Apagar</button> <button type="button" class="secondary small" data-edit="${r.id}" style="margin-top:6px">Editar</button></div><button type="button" class="secondary small" data-report="${r.id}">Relatório</button><div hidden style="width:100%"><pre style="white-space:pre-wrap;font:inherit;background:#edf5ff;border-radius:12px;padding:14px">${escapeHtml(report(r))}</pre><button type="button" class="small" data-share="${r.id}">Compartilhar</button></div></div>`).join(""):'<p class="muted">Nenhum fechamento salvo ainda.</p>';
 }
 $("history").addEventListener("click",async e=>{
  const button=e.target.closest("[data-delete]");if(!button)return;
@@ -48,6 +48,7 @@ $("history").addEventListener("click",async e=>{
  button.disabled=true;
  const {error}=await supabase.from("daily_entries").delete().eq("id",r.id);
  if(error){button.disabled=false;return alert("Erro ao apagar: "+error.message)}
+ if(editingId===r.id){setEditing(null);clearForm()}
  await loadRecords();
 });
 function report(r){
@@ -69,6 +70,8 @@ function report(r){
 $("history").addEventListener("click",async e=>{
  const open=e.target.closest("[data-report]");
  if(open){const box=open.nextElementSibling;box.hidden=!box.hidden;return}
+ const edit=e.target.closest("[data-edit]");
+ if(edit){const item=records.find(x=>String(x.id)===edit.dataset.edit);if(item&&!saving)startEdit(item);return}
  const share=e.target.closest("[data-share]");if(!share)return;
  const r=records.find(x=>String(x.id)===share.dataset.share);if(!r)return;
  try{
@@ -120,7 +123,25 @@ $("periodShare").onclick=async()=>{
  }catch(err){if(err.name!=="AbortError")alert("Não foi possível compartilhar.")}
 };
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-let saving=false;
+let saving=false,editingId=null;
+const saveButton=$("entry").querySelector('button[type="submit"]');
+const cancelEdit=document.createElement("button");
+cancelEdit.type="button";cancelEdit.className="secondary";cancelEdit.textContent="Cancelar edição";cancelEdit.hidden=true;cancelEdit.style.marginLeft="8px";
+saveButton.after(cancelEdit);
+function clearForm(){$("entry").reset();$("date").value=today;["fuel","other","reserve"].forEach(id=>$(id).value=0);calc()}
+function setEditing(id){
+ editingId=id;cancelEdit.hidden=id===null;
+ $("entry").querySelector("h2").textContent=id===null?"Novo fechamento":"Editar fechamento";
+ saveButton.textContent=id===null?"Salvar fechamento":"Salvar alterações";
+}
+function startEdit(r){
+ setEditing(r.id);
+ $("date").value=r.work_date;
+ ["income","km","hours","fuel","other","reserve"].forEach(f=>$(f).value=Number(r[f]));
+ $("notes").value=r.notes||"";
+ msg("entryMsg","");calc();$("entry").scrollIntoView({behavior:"smooth"});
+}
+cancelEdit.onclick=()=>{setEditing(null);clearForm();msg("entryMsg","")};
 $("entry").onsubmit=async e=>{
  e.preventDefault();if(!supabase||saving)return;
  const v=values();if(!v.work_date||v.km<0)return msg("entryMsg","Confira a data e os quilômetros.");
@@ -128,11 +149,13 @@ $("entry").onsubmit=async e=>{
  saving=true;button.disabled=true;button.textContent="Salvando...";
  try{
  const {data:{user}}=await supabase.auth.getUser();v.user_id=user.id;
- const {error}=await supabase.from("daily_entries").insert(v);
+ const id=editingId,table=supabase.from("daily_entries");
+ const {error}=await(id===null?table.insert(v):table.update(v).eq("id",id));
  if(error)return msg("entryMsg","Erro ao salvar: "+error.message);
- msg("entryMsg","Fechamento salvo na nuvem!");
- $("entry").reset();$("date").value=today;["fuel","other","reserve"].forEach(id=>$(id).value=0);calc();await loadRecords();
- }finally{saving=false;button.disabled=false;button.textContent="Salvar fechamento";}
+ msg("entryMsg",id===null?"Fechamento salvo na nuvem!":"Fechamento atualizado!");
+ setEditing(null);
+ clearForm();await loadRecords();
+ }finally{saving=false;button.disabled=false;setEditing(editingId);}
 };
 if(supabase){supabase.auth.getSession().then(({data})=>{if(data.session)showApp(data.session.user)});supabase.auth.onAuthStateChange((_event,session)=>{if(session)showApp(session.user);else showAuth()})}
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
