@@ -1,45 +1,67 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#1769c2"><meta name="description" content="Meu Corre - controle financeiro para motoristas">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f4c8a"><meta name="description" content="Meu Corre - controle financeiro para motoristas">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
 <title>Meu Corre</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="brand"><span class="logo">🚘</span><div><h1>Meu Corre</h1><small>Seu trabalho. Seu dinheiro. Seu controle.</small></div></div></header>
+<header><img src="icon.svg" alt=""><div><h1>Meu Corre</h1><p>Seu trabalho, seu dinheiro</p></div></header>
 <main>
 <section id="auth" class="panel">
-<h2>Acesse sua conta</h2><p class="muted">Entre ou crie sua conta para salvar seus fechamentos na nuvem.</p>
-<label>E-mail<input id="email" type="email" autocomplete="email" placeholder="voce@email.com"></label>
+<h2>Acesse sua conta</h2>
+<label>E-mail<input id="email" type="email" autocomplete="email"></label>
 <label>Senha<input id="password" type="password" autocomplete="current-password" placeholder="Mínimo de 8 caracteres"></label>
-<div class="actions"><button id="login">Entrar</button><button id="signup" class="secondary">Criar conta</button></div>
+<div class="row"><button id="login">Entrar</button><button id="signup" class="secondary">Criar conta</button></div>
+<button id="forgot" class="link">Esqueci minha senha</button>
 <p id="authMsg" class="message" aria-live="polite"></p>
 </section>
-<section id="app" hidden>
-<div class="topline"><div><h2>Seu painel</h2><span id="userEmail" class="muted"></span></div><button id="logout" class="secondary small">Sair</button></div>
-<div class="summary">
-<div><small>Resultado acumulado</small><strong id="profit">R$ 0,00</strong></div>
-<div class="stats"><div><small>Faturamento</small><b id="incomeTotal">R$ 0,00</b></div><div><small>Despesas</small><b id="expenseTotal">R$ 0,00</b></div><div><small>Quilômetros</small><b id="kmTotal">0 km</b></div><div><small>Dias registrados</small><b id="dayTotal">0</b></div></div>
-</div>
+<section id="newpass" class="panel" hidden>
+<h2>Crie uma nova senha</h2>
+<label>Nova senha<input id="newPassword" type="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres"></label>
+<button id="savePassword">Salvar nova senha</button>
+<p id="passMsg" class="message" aria-live="polite"></p>
+</section>
+<div id="app" hidden>
+<section data-view="home">
+<div class="meter"><span>Resultado de hoje</span><strong id="todayResult">R$ 0,00</strong><div>Nesta semana <b id="weekResult">R$ 0,00</b></div></div>
+<button data-tab="new" class="wide">Novo fechamento</button>
+<div class="panel"><h2>Acumulado</h2><dl>
+<div><dt>Resultado</dt><dd id="profit">R$ 0,00</dd></div>
+<div><dt>Faturamento</dt><dd id="incomeTotal">R$ 0,00</dd></div>
+<div><dt>Despesas</dt><dd id="expenseTotal">R$ 0,00</dd></div>
+<div><dt>Quilômetros</dt><dd id="kmTotal">0 km</dd></div>
+<div><dt>Fechamentos</dt><dd id="dayTotal">0</dd></div>
+</dl></div>
+<p class="account"><span id="userEmail"></span> <button id="logout" class="link">Sair</button></p>
+</section>
+<section data-view="new" hidden>
 <form id="entry" class="panel">
 <h2>Novo fechamento</h2>
-<div class="grid">
 <label>Data<input id="date" type="date" required></label>
-<label>Ganhos (R$)<input id="income" type="number" min="0" step=".01" required placeholder="250"></label>
-<label>Km rodados<input id="km" type="number" min="0" step=".1" required placeholder="100"></label>
-<label>Horas trabalhadas<input id="hours" type="number" min="0" step=".25" placeholder="6"></label>
-<label>Combustível consumido (R$)<input id="fuel" type="number" min="0" step=".01" value="0"></label>
-<label>Outros gastos (R$)<input id="other" type="number" min="0" step=".01" value="0"></label>
-<label>Reserva manutenção (R$)<input id="reserve" type="number" min="0" step=".01" value="0"></label>
+<div class="grid">
+<label>Ganhos (R$)<input id="income" type="number" inputmode="decimal" min="0" step=".01" required></label>
+<label>Km rodados<input id="km" type="number" inputmode="decimal" min="0" step=".1" required></label>
+<label>Horas<input id="hours" type="number" inputmode="decimal" min="0" step=".25"></label>
+<label>Combustível (R$)<input id="fuel" type="number" inputmode="decimal" min="0" step=".01" value="0"></label>
+<label>Outros gastos (R$)<input id="other" type="number" inputmode="decimal" min="0" step=".01" value="0"></label>
+<label>Reserva (R$)<input id="reserve" type="number" inputmode="decimal" min="0" step=".01" value="0"></label>
 </div>
-<label>Observações<input id="notes" maxlength="500" placeholder="Ex.: corridas na BR"></label>
+<label>Observações<input id="notes" maxlength="500"></label>
 <div class="preview"><span>Resultado estimado</span><strong id="preview">R$ 0,00</strong></div>
 <button type="submit">Salvar fechamento</button><p id="entryMsg" class="message" aria-live="polite"></p>
 </form>
-<section class="panel"><h2>Histórico</h2><div id="history" class="history"><p class="muted">Carregando...</p></div></section>
 </section>
-<p class="foot">Meu Corre • Controle inteligente para motoristas</p>
+<section data-view="history" hidden><div class="panel"><h2>Histórico</h2><div id="history"><p>Carregando...</p></div></div></section>
+<section data-view="reports" id="tab-reports" hidden></section>
+<nav>
+<button data-tab="home" aria-current="page">Início</button>
+<button data-tab="new">Novo</button>
+<button data-tab="history">Histórico</button>
+<button data-tab="reports">Relatórios</button>
+</nav>
+</div>
 </main>
 <script type="module" src="app.js"></script>
 </body></html>
