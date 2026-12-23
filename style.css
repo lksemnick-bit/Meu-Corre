@@ -31,3 +31,4 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);b
 nav button{flex:1;background:none;color:var(--soft);padding:12px 2px;font-size:14px}
 nav button[aria-current]{background:var(--tint);color:var(--link)}
 .tools{flex-wrap:wrap}.tools>div{order:1;width:100%}
+.message:not(:empty){background:var(--tint);border-radius:10px;padding:12px;font-weight:600}

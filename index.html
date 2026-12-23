@@ -13,15 +13,15 @@
 <h2>Acesse sua conta</h2>
 <label>E-mail<input id="email" type="email" autocomplete="email"></label>
 <label>Senha<input id="password" type="password" autocomplete="current-password" placeholder="Mínimo de 8 caracteres"></label>
+<p id="authMsg" class="message" aria-live="polite"></p>
 <div class="row"><button id="login">Entrar</button><button id="signup" class="secondary">Criar conta</button></div>
 <button id="forgot" class="link">Esqueci minha senha</button>
-<p id="authMsg" class="message" aria-live="polite"></p>
 </section>
 <section id="newpass" class="panel" hidden>
 <h2>Crie uma nova senha</h2>
 <label>Nova senha<input id="newPassword" type="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres"></label>
-<button id="savePassword">Salvar nova senha</button>
 <p id="passMsg" class="message" aria-live="polite"></p>
+<button id="savePassword">Salvar nova senha</button>
 </section>
 <div id="app" hidden>
 <section data-view="home">

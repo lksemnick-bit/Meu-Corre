@@ -16,7 +16,7 @@ function showTab(name){
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function pt(error){
  const m=String(error?.message||"").toLowerCase();
- const list=[["invalid login","E-mail ou senha incorretos."],["not confirmed","Confirme seu e-mail antes de entrar."],["already registered","Este e-mail já tem conta."],["rate limit","Muitas tentativas. Espere um pouco e tente de novo."],["security purposes","Espere um minuto antes de tentar de novo."],["different from the old","A nova senha precisa ser diferente da anterior."],["password should","Senha fraca. Use pelo menos 8 caracteres."],["invalid format","E-mail inválido."],["is invalid","E-mail inválido."],["session missing","O link expirou. Peça um novo."],["fetch","Sem conexão. Verifique sua internet."]];
+ const list=[["invalid login","E-mail ou senha incorretos."],["not confirmed","Confirme seu e-mail antes de entrar."],["already registered","Este e-mail já tem conta."],["rate limit","Muitas tentativas. Espere um pouco e tente de novo."],["security purposes","Espere um minuto antes de tentar de novo."],["different from the old","A nova senha precisa ser diferente da anterior."],["password should","Senha fraca. Use pelo menos 8 caracteres."],["easy to guess","Senha fácil de adivinhar. Misture letras e números."],["weak","Senha fraca. Misture letras e números."],["invalid format","E-mail inválido."],["is invalid","E-mail inválido."],["session missing","O link expirou. Peça um novo."],["fetch","Sem conexão. Verifique sua internet."]];
  return (list.find(([k])=>m.includes(k))||[0,"Não foi possível concluir. Tente novamente."])[1];
 }
 let supabase = configured ? createClient(SUPABASE_URL,SUPABASE_ANON_KEY) : null;
@@ -154,6 +154,15 @@ $("savePassword").onclick=async()=>{
  if(error)return msg("passMsg",pt(error));
  recovering=false;$("newPassword").value="";showApp(data.user);
 };
+["login","signup","savePassword","forgot"].forEach(id=>{
+ const button=$(id),action=button.onclick,out=id==="savePassword"?"passMsg":"authMsg";
+ button.onclick=async e=>{
+  document.activeElement?.blur();button.disabled=true;msg(out,"Aguarde...");
+  try{await action(e);if($(out).textContent==="Aguarde...")msg(out,"")}
+  catch(error){msg(out,pt(error))}
+  finally{button.disabled=false}
+ };
+});
 if(linkInfo.includes("error_code"))msg("authMsg","O link expirou ou já foi usado. Peça um novo.");
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 let saving=false,editingId=null;
